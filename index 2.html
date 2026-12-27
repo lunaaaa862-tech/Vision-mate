@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vision-mate | AI Assistant for the Visually Impaired</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 1.5rem;
+    }
+    .container { max-width: 850px; margin: 0 auto; }
+    header {
+      text-align: center;
+      padding: 3rem 1rem;
+      border-bottom: 1px solid #334155;
+    }
+    h1 { font-size: 2.5rem; color: var(--accent); margin-bottom: 0.75rem; }
+    .tagline { font-size: 1.2rem; color: var(--muted); max-width: 600px; margin: 0 auto 1.5rem; }
+    .btn {
+      display: inline-block;
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 700;
+      padding: 0.85rem 1.75rem;
+      border-radius: 8px;
+      text-decoration: none;
+      margin: 0.4rem;
+    }
+    .btn:hover, .btn:focus { background: #7dd3fc; outline: 3px solid #fff; }
+    .btn-outline {
+      background: transparent;
+      color: var(--accent);
+      border: 2px solid var(--accent);
+    }
+    section { margin: 2.5rem 0; }
+    h2 { font-size: 1.6rem; margin-bottom: 1rem; color: var(--accent); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.25rem;
+    }
+    .card {
+      background: var(--card);
+      padding: 1.5rem;
+      border-radius: 12px;
+      border: 1px solid #334155;
+    }
+    .card h3 { margin-bottom: 0.5rem; font-size: 1.15rem; }
+    .card p { color: var(--muted); font-size: 0.95rem; }
+    pre {
+      background: #020617;
+      padding: 1rem;
+      border-radius: 8px;
+      overflow-x: auto;
+      color: #38bdf8;
+      margin-top: 0.75rem;
+      font-size: 0.9rem;
+    }
+    footer {
+      text-align: center;
+      padding: 2rem 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+      border-top: 1px solid #334155;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>Vision-mate</h1>
+      <p class="tagline">An AI-powered real-time object detection and voice navigation assistant built to help blind and visually impaired individuals navigate safely.</p>
+      <a href="vision_mate.py" download class="btn" aria-label="Download Vision-mate Python code">Download Python App</a>
+      <a href="https://github.com" class="btn btn-outline" aria-label="View source code on GitHub">View on GitHub</a>
+    </header>
+
+    <section aria-labelledby="features-heading">
+      <h2 id="features-heading">Key Features</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Real-Time YOLO Detection</h3>
+          <p>Identifies surrounding objects and obstacles instantly using computer vision and YOLO object tracking.</p>
+        </article>
+        <article class="card">
+          <h3>Distance &amp; Direction Alerts</h3>
+          <p>Calculates object proximity (close, medium, far) and position (left, center, right) to guide movement safely.</p>
+        </article>
+        <article class="card">
+          <h3>Smart Voice Feedback</h3>
+          <p>Speaks prioritized audio alerts only when new hazards appear or move closer, preventing audio overload.</p>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="setup-heading">
+      <h2 id="setup-heading">How to Run Locally</h2>
+      <div class="card">
+        <p>1. Install the required Python libraries on your computer:</p>
+        <pre><code>pip install ultralytics opencv-python</code></pre>
+        <p style="margin-top: 1rem;">2. Download <strong>vision_mate.py</strong> and run it with your webcam connected:</p>
+        <pre><code>python vision_mate.py</code></pre>
+      </div>
+    </section>
+
+    <footer>
+      <p>Built by Team Vision-mate &bull; Powered by YOLO &amp; OpenCV</p>
+    </footer>
+  </main>
+</body>
+</html>
