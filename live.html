@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vision-mate | Live AI Assistant</title>
+  <script src="https://jsdelivr.net"></script>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 1rem;
+      text-align: center;
+    }
+    h1 { color: #38bdf8; font-size: 2rem; margin: 0.5rem 0; }
+    #status {
+      background: #1e293b;
+      padding: 0.75rem 1.25rem;
+      border-radius: 8px;
+      margin-bottom: 1rem;
+      font-size: 1.05rem;
+      color: #cbd5e1;
+      width: 100%;
+      max-width: 640px;
+    }
+    .camera-box {
+      position: relative;
+      width: 100%;
+      max-width: 640px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #020617;
+      border: 2px solid #334155;
+    }
+    video, canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+    .controls {
+      margin-top: 1.25rem;
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    button, a.btn {
+      background: #38bdf8;
+      color: #0f172a;
+      border: none;
+      padding: 1rem 1.75rem;
+      font-size: 1.1rem;
+      font-weight: 700;
+      border-radius: 10px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    a.btn-secondary {
+      background: transparent;
+      color: #38bdf8;
+      border: 2px solid #38bdf8;
+    }
+  </style>
+</head>
+<body>
+  <h1>Vision-mate</h1>
+  <div id="status" role="status" aria-live="polite">Loading AI model... Please wait.</div>
+
+  <div class="camera-box">
+    <video id="webcam" autoplay playsinline muted></video>
+    <canvas id="canvas"></canvas>
+  </div>
+
+  <div class="controls">
+    <button id="startBtn" disabled>Loading AI...</button>
+    <a href="Vision_mate.py" download class="btn btn-secondary">Download Python Code</a>
+  </div>
+
+  <script>
+    const video = document.getElementById('webcam');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const statusText = document.getElementById('status');
+    const startBtn = document.getElementById('startBtn');
+
+    let model = null;
+    let lastSpoken = "";
+    let lastSpeakTime = 0;
+
+    // Load TensorFlow COCO-SSD model on page open
+    cocoSsd.load().then(loadedModel => {
+      model = loadedModel;
+      statusText.innerText = "AI Ready! Tap 'Start Vision-mate' to open camera.";
+      startBtn.innerText = "Start Vision-mate";
+      startBtn.disabled = false;
+    });
+
+    function speak(text) {
+      const now = Date.now();
+      if (text !== lastSpoken || now - lastSpeakTime > 3500) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        window.speechSynthesis.speak(utterance);
+        lastSpoken = text;
+        lastSpeakTime = now;
+      }
+    }
+
+    startBtn.addEventListener('click', async () => {
+      startBtn.style.display = 'none';
+      statusText.innerText = "Starting camera...";
+      speak("Vision mate started");
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+          audio: false
+        });
+        video.srcObject = stream;
+        video.onloadedmetadata = () => {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          detectFrame();
+        };
+      } catch (err) {
+        statusText.innerText = "Camera access denied. Please allow camera permissions.";
+        speak("Camera access denied");
+      }
+    });
+
+    async function detectFrame() {
+      const predictions = await model.detect(video);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      let highestPriorityAlert = "";
+
+      predictions.forEach(pred => {
+        if (pred.score > 0.6) {
+          const [x, y, width, height] = pred.bbox;
+
+          // Draw bounding box
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(x, y, width, height);
+
+          // Determine direction (left, center, right)
+          const centerX = x + width / 2;
+          let direction = "ahead";
+          if (centerX < canvas.width * 0.35) direction = "on your left";
+          else if (centerX > canvas.width * 0.65) direction = "on your right";
+
+          // Estimate distance by object height
+          const ratio = height / canvas.height;
+          let distance = "far";
+          if (ratio > 0.55) distance = "very close";
+          else if (ratio > 0.3) distance = "nearby";
+
+          const label = `${pred.class} (${distance})`;
+          ctx.fillStyle = "#38bdf8";
+          ctx.font = "bold 18px sans-serif";
+          ctx.fillText(label, x, y > 20 ? y - 6 : y + 20);
+
+          if (!highestPriorityAlert) {
+            highestPriorityAlert = `${pred.class} ${distance} ${direction}`;
+          }
+        }
+      });
+
+      if (highestPriorityAlert) {
+        statusText.innerText = highestPriorityAlert;
+        speak(highestPriorityAlert);
+      } else {
+        statusText.innerText = "Scanning surroundings...";
+      }
+
+      requestAnimationFrame(detectFrame);
+    }
+  </script>
+</body>
+</html>
