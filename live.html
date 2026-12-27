@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vision-mate | Live Camera</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      line-height: 1.6;
+      padding: 1.25rem;
+      text-align: center;
+    }
+    .container { max-width: 720px; margin: 0 auto; }
+    header { padding: 1rem 0; }
+    h1 { color: #38bdf8; font-size: 2.1rem; margin-bottom: 0.3rem; }
+    .tagline { color: #cbd5e1; font-size: 1rem; margin-bottom: 1rem; }
+    #status {
+      background: #1e293b;
+      padding: 0.85rem 1rem;
+      border-radius: 10px;
+      margin-bottom: 1rem;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: #38bdf8;
+      border: 1px solid #334155;
+    }
+    .camera-box {
+      position: relative;
+      width: 100%;
+      min-height: 260px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #020617;
+      border: 2px solid #334155;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    video, canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+    }
+    .controls {
+      margin: 1.25rem 0;
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    button, a.btn {
+      background: #38bdf8;
+      color: #0f172a;
+      border: none;
+      padding: 1rem 1.75rem;
+      font-size: 1.1rem;
+      font-weight: 700;
+      border-radius: 10px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+    }
+    a.btn-outline {
+      background: transparent;
+      color: #38bdf8;
+      border: 2px solid #38bdf8;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>Vision-mate Live</h1>
+      <p class="tagline">Real-time AI object detection and voice alerts.</p>
+    </header>
+
+    <div id="status" role="status" aria-live="polite">Tap "Start Camera" below to begin.</div>
+
+    <div class="camera-box">
+      <video id="webcam" autoplay playsinline muted></video>
+      <canvas id="canvas"></canvas>
+    </div>
+
+    <div class="controls">
+      <button id="startBtn" type="button">Start Camera</button>
+      <a href="index.html" class="btn btn-outline">Back to Home</a>
+    </div>
+  </main>
+
+  <script>
+    const video = document.getElementById('webcam');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const statusText = document.getElementById('status');
+    const startBtn = document.getElementById('startBtn');
+
+    let model = null;
+    let lastSpoken = "";
+    let lastSpeakTime = 0;
+
+    function loadScript(parts) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = parts.join('/');
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    async function initAI() {
+      try {
+        await loadScript(['https:/', 'cdn.jsdelivr.net', 'npm', '@tensorflow', 'tfjs@4.17.0', 'dist', 'tf.min.js']);
+        await loadScript(['https:/', 'cdn.jsdelivr.net', 'npm', '@tensorflow-models', 'coco-ssd@2.2.3', 'dist', 'coco-ssd.min.js']);
+        model = await cocoSsd.load();
+        if (video.srcObject) {
+          statusText.innerText = "AI Active! Scanning surroundings...";
+        }
+      } catch (err) {
+        statusText.innerText = "AI model loading issue. Check internet connection.";
+      }
+    }
+    initAI();
+
+    function speak(text) {
+      if (!('speechSynthesis' in window)) return;
+      const now = Date.now();
+      if (text !== lastSpoken || now - lastSpeakTime > 3500) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        window.speechSynthesis.speak(utterance);
+        lastSpoken = text;
+        lastSpeakTime = now;
+      }
+    }
+
+    startBtn.addEventListener('click', async () => {
+      statusText.innerText = "Requesting camera access...";
+      speak("Vision mate started");
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+          audio: false
+        });
+        video.srcObject = stream;
+        startBtn.style.display = 'none';
+
+        video.onloadedmetadata = () => {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          statusText.innerText = model ? "AI Active! Scanning surroundings..." : "Camera live! Finishing AI load...";
+          detectFrame();
+        };
+      } catch (err) {
+        statusText.innerText = "Camera blocked. Open this link in Safari and tap Allow.";
+      }
+    });
+
+    async function detectFrame() {
+      if (model && video.readyState === 4) {
+        const predictions = await model.detect(video);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        let highestPriorityAlert = "";
+
+        predictions.forEach(pred => {
+          if (pred.score > 0.6) {
+            const [x, y, width, height] = pred.bbox;
+
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 3;
+            ctx.strokeRect(x, y, width, height);
+
+            const centerX = x + width / 2;
+            let direction = "ahead";
+            if (centerX < canvas.width * 0.35) direction = "on your left";
+            else if (centerX > canvas.width * 0.65) direction = "on your right";
+
+            const ratio = height / canvas.height;
+            let distance = "far";
+            if (ratio > 0.55) distance = "very close";
+            else if (ratio > 0.3) distance = "nearby";
+
+            const label = `${pred.class} (${distance})`;
+            ctx.fillStyle = "#38bdf8";
+            ctx.font = "bold 18px sans-serif";
+            ctx.fillText(label, x, y > 20 ? y - 6 : y + 20);
+
+            if (!highestPriorityAlert) {
+              highestPriorityAlert = `${pred.class} ${distance} ${direction}`;
+            }
+          }
+        });
+
+        if (highestPriorityAlert) {
+          statusText.innerText = highestPriorityAlert;
+          speak(highestPriorityAlert);
+        }
+      }
+      requestAnimationFrame(detectFrame);
+    }
+  </script>
+</body>
+</html>
